@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: (C) 2026 Deskflow Developers
+# SPDX-License-Identifier: MIT
+
+# Fork only: builds stock v1.27.0 plus this branch's source changes, Windows x64.
+# The changes are applied uncommitted on the tag, so the version ID stays the same
+# as the official 1.27.0 and deskflow-core.exe can be swapped into that install.
+
+name: Beta core build
+
+on:
+  push:
+    branches: ["beta/**"]
+
+permissions:
+  contents: read
+
+env:
+  BASE_SHA: 081f6478e654a112168879e67a41ce7d7e4ae3af
+
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Apply this branch's source changes to v1.27.0
+        shell: bash
+        run: |
+          git tag -f v1.27.0 "$BASE_SHA"
+          git checkout --detach "$BASE_SHA"
+          git diff --binary "$BASE_SHA" "$GITHUB_SHA" -- src | git apply
+          git describe --long --match 'v*'
+          git diff --stat
+          git diff
+
+      - uses: TheMrMilchmann/setup-msvc-dev@v4
+        with:
+          arch: amd64
+          spectre: true
+
+      - name: Install dependencies
+        id: get-deps
+        uses: ./.github/actions/install-dependencies
+        with:
+          qt-version: 6.11.3
+          vcpkg-triplet: x64-windows-release
+
+      - name: Configure
+        shell: bash
+        run: cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DSKIP_BUILD_TESTS=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -G Ninja ${{ steps.get-deps.outputs.vcpkg-cmake-config }} -DPACKAGE_VERSION_LABEL=1.27.0-edge-fix
+
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release -j8 --target package
+
+      - name: Tests
+        uses: ./.github/actions/run-tests
+        timeout-minutes: 2
+        with:
+          job: windows-x64-beta
+
+      - name: Test package
+        uses: ./.github/actions/test-package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deskflow-1.27.0-edge-fix-win-x64
+          path: build/deskflow-*-portable.zip
+          if-no-files-found: error
