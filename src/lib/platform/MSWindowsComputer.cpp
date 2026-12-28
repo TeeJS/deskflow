@@ -1324,14 +1324,13 @@ bool MSWindowsComputer::onDisplayChange()
   // do nothing if resolution hasn't changed
   if (xOld != m_x || yOld != m_y || wOld != m_w || hOld != m_h) {
     if (m_isPrimary) {
+      // always tell the hook about the resize, even while on another computer.
+      // enter() doesn't set the zone, so a stale one would stop the cursor at the old edge.
+      m_hook.setZone(m_x, m_y, m_w, m_h, getJumpZoneSize());
+
       if (!m_isOnComputer) {
         LOG_VERBOSE("centering cursor on display change: %+d, %+d", m_xCenter, m_yCenter);
         warpCursor(m_xCenter, m_yCenter);
-      }
-
-      // tell hook about resize if on computer
-      else {
-        m_hook.setZone(m_x, m_y, m_w, m_h, getJumpZoneSize());
       }
     }
 
