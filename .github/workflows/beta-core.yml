@@ -29,7 +29,7 @@ jobs:
       - name: Apply this branch's source changes to v1.27.0
         shell: bash
         run: |
-          git tag -f v1.27.0 "$BASE_SHA"
+          git -c user.name=ci -c user.email=ci@localhost tag -f -a -m "1.27.0" v1.27.0 "$BASE_SHA"
           git checkout --detach "$BASE_SHA"
           git diff --binary "$BASE_SHA" "$GITHUB_SHA" -- src | git apply
           git describe --long --match 'v*'
